@@ -1,10 +1,13 @@
 name: collect
 
 # Intraday snapshots every 15 minutes, 13:00-20:45 UTC, which covers the US session in
-# both EDT and EST. GitHub delays or drops scheduled runs under load (on the first day,
-# 4 of 5 fixed slots never started), so slots are dense and the collector itself decides:
-# a stale-chain guard skips pre-open, post-close and holiday runs, and the scorer later
-# picks one snapshot per event (the one closest to 120 min before settlement).
+# both EDT and EST. GitHub delays or drops scheduled runs under load, so slots are dense
+# and the collector decides: outside 09:50-16:30 ET it does not request the chain, a
+# stale-chain guard skips late runs, and the scorer later picks one snapshot per event
+# (the one closest to 120 min before settlement).
+# The option chain comes from Yahoo Finance (about 15 minutes delayed); Cboe's public
+# JSON, used until 2026-11-19, now refuses automated requests. With a MARKETDATA_TOKEN
+# secret the licensed Market Data feed is used instead.
 on:
   schedule:
     - cron: "*/15 13-20 * * 1-5"
@@ -28,6 +31,8 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.ref }}    # a re-run must commit on top of the latest main, not the original SHA
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
@@ -38,6 +43,8 @@ jobs:
       - name: snapshot
         if: (github.event_name == 'schedule' && github.event.schedule != '30 13 * * 1-6') || inputs.task == 'snapshot'
         run: python -m kme snapshot || true      # failures are recorded in data/run_log.csv
+        env:
+          MARKETDATA_TOKEN: ${{ secrets.MARKETDATA_TOKEN }}
 
       - name: settle and report
         if: github.event.schedule == '30 13 * * 1-6' || inputs.task == 'settle-report'
@@ -48,6 +55,8 @@ jobs:
       - name: smoke
         if: inputs.task == 'smoke'
         run: python -m kme smoke
+        env:
+          MARKETDATA_TOKEN: ${{ secrets.MARKETDATA_TOKEN }}
 
       - name: commit derived data
         if: inputs.task != 'smoke'

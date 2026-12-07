@@ -5,23 +5,21 @@ import time
 
 import pandas as pd
 
-from rnd.io.cboe import parse_cboe_delayed
-
 from . import config
 from .kalshi import candlesticks, list_markets, markets_frame
-from .snapshot import fetch_options
+from .snapshot import fetch_options, parse_options
 
 
 def smoke() -> dict:
     out = {}
     try:
-        payload = fetch_options()
-        df, meta = parse_cboe_delayed(payload)
+        payload = fetch_options(force=True)
+        df, meta = parse_options(payload)
         spxw = df[df["root"] == "SPXW"]
         now_utc = pd.Timestamp.now(tz="UTC")
         lt = pd.to_datetime(df["last_trade_time"], errors="coerce").dropna()
         latest = lt.max() if len(lt) else None
-        out["cboe"] = dict(ok=True, options=len(df), spxw=len(spxw),
+        out["options"] = dict(ok=True, source=meta.get("source", "cboe"), options=len(df), spxw=len(spxw),
                            spxw_expiries=sorted(map(str, spxw["expiry"].unique()))[:5],
                            cboe_timestamp=meta.get("cboe_timestamp"),
                            underlying_last_trade_time=meta.get("last_trade_time"),
@@ -32,7 +30,7 @@ def smoke() -> dict:
                            minutes_behind_if_UTC=None if latest is None else round(
                                (now_utc - latest.tz_localize("UTC")).total_seconds() / 60, 1))
     except Exception as e:  # noqa: BLE001
-        out["cboe"] = dict(ok=False, error=f"{type(e).__name__}: {e}")
+        out["options"] = dict(ok=False, error=f"{type(e).__name__}: {e}")
     for s in config.SERIES:
         try:
             m = markets_frame(list_markets(series_ticker=s, status="open"))

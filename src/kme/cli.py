@@ -38,6 +38,13 @@ def main(argv=None):
     if isinstance(out, dict) and out.get("status") == "failed":
         sys.exit(1)
     if a.cmd == "smoke":
+        import os
+        if os.environ.get("GITHUB_ACTIONS"):          # job logs are not always downloadable; annotations are
+            o = out.get("options", {})
+            print(f"::notice title=smoke options::{json.dumps(o, default=str)[:900]}")
+            for s in [k for k in out if k not in ("options", "checked_at_utc")]:
+                v = {k: out[s].get(k) for k in ("ok", "open_markets", "two_sided_quotes", "error")}
+                print(f"::notice title=smoke {s}::{json.dumps(v, default=str)}")
         broken = [k for k, v in out.items() if isinstance(v, dict) and not v.get("ok", True)]
         if broken:
             print(f"smoke failed for: {broken}", file=sys.stderr)

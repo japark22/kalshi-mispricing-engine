@@ -9,14 +9,14 @@
 **Why this design is different**
 
 1. **Same outcome, same settlement, same day.** Earlier work compared Kalshi *year-end* contracts with options, which gives about one outcome a year. This repo uses daily contracts against options that expire the same afternoon, so every trading day settles one outcome across about 30 contracts.
-2. **Point-in-time by construction, not by promise.** The public option feed is delayed by about 15 minutes. Kalshi is therefore replayed to the option chain's exact as-of time from its 1-minute candles. Each run checks that replay against the live order book, and the agreement rate is published. Outcomes are joined only after settlement and cross-checked against the settlement level. Tests enforce each of these rules.
+2. **Point-in-time by construction, not by promise.** The option feed is delayed by about 15 minutes. Kalshi is therefore replayed to the option chain's exact as-of time from its 1-minute candles. Each run checks that replay against the live order book, and the agreement rate is published. Outcomes are joined only after settlement and cross-checked against the settlement level. Tests enforce each of these rules.
 3. **A disagreement is not an edge.** A six-stage funnel counts how many apparent mispricings survive the bid-ask, Kalshi's fee schedule, the uncertainty in the option-implied probability (from the [density engine's](https://github.com/japark22/option-implied-density) known-answer study), and the displayed size.
 4. **Risk premium vs mistake.** Option prices are risk-neutral, so a gap may be compensation for risk rather than an error. A one-parameter pricing-kernel tilt separates the two.
 5. **Power analysis before claims.** Simulation shows that realised outcomes alone cannot identify the tilt at this horizon. With risk aversion θ = 10, the test has **26% power after 2,500 trading days** ([`results/tilt_power.csv`](results/tilt_power.csv)). Inference therefore relies on the tilt implied by *prices*, which carries no outcome sampling noise.
 
 **Engineering.** A GitHub Actions collector runs every 15 minutes through the US session. Every stage is logged (`success` / `partial` / `failed`), and the report is rebuilt automatically. Inferential sections print "insufficient data" below 40 settled days. A lookahead tripwire flags implausible profits. Raw third-party quotes are never committed.
 
-> **Status.** The pipeline and its offline tests are complete, and both public APIs are verified live. Collection accumulates in [`results/REPORT.md`](results/REPORT.md). No result in this repository is simulated or estimated by hand.
+> **Status.** The pipeline and its offline tests are complete. From 2026-10-09 to 2026-11-19 the option chain came from Cboe's public delayed-quote JSON; on 2026-11-20 that endpoint began refusing automated requests (HTTP 403), and the option side moved to the same 15-minute delayed quotes on Yahoo Finance. Snapshots between those dates are missing, not filled in. Collection accumulates in [`results/REPORT.md`](results/REPORT.md). No result in this repository is simulated or estimated by hand.
 
 ---
 
@@ -37,7 +37,7 @@ The usual write-up treats the option-implied probability as the truth and calls 
 ```
  every snapshot (every 15 min in US hours, GitHub Actions)
  ┌──────────────────────────────────────────────────────────────────────────┐
- │ 1. GET Cboe delayed SPX chain; as-of time t_asof = newest trade in it   │
+ │ 1. GET 15-min delayed SPXW chain; t_asof = newest quote update in it    │
  │ 2. GET Kalshi KXINX open markets (live book, kept as live_* columns)    │
  │    + each contract's last 1-min candle CLOSED at or before t_asof       │  both sides as of t_asof
  │ 3. for each event (settles at the close on date d, hour from ticker):    │
@@ -53,7 +53,7 @@ The usual write-up treats the option-implied probability as the truth and calls 
 
 **Point-in-time rules**
 
-- **Synchronised, not just ordered.** The public option feed is about 15 minutes delayed, so comparing it with the live Kalshi book would set a stale distribution against a fresh price and manufacture disagreement whenever the index moves. Kalshi is therefore read **as of the option chain's as-of time**, from the last 1-minute candle that closed at or before it. Kalshi emits candles only in minutes where something changed, so the last close is carried forward and its age is stored. Every run replays the same candles at fetch time and compares them with the live book, and the report shows the agreement rate, so this assumption is tested rather than assumed. The live book is stored separately.
+- **Synchronised, not just ordered.** The option feed is about 15 minutes delayed, so comparing it with the live Kalshi book would set a stale distribution against a fresh price and manufacture disagreement whenever the index moves. Kalshi is therefore read **as of the option chain's as-of time**, from the last 1-minute candle that closed at or before it. Kalshi emits candles only in minutes where something changed, so the last close is carried forward and its age is stored. Every run replays the same candles at fetch time and compares them with the live book, and the report shows the agreement rate, so this assumption is tested rather than assumed. The live book is stored separately.
 - Outcomes come from Kalshi's own settlement records. They are joined only for event dates before today (ET). If a settlement level contradicts any contract's result, that event is held back.
 - The historical backfill reads Kalshi from the last 1-minute candle that **closed at or before** the option quote time (`kalshi.quote_at`). A unit test checks this.
 - Stale chains are skipped: if the newest option trade is more than 45 minutes old, there is no snapshot (holidays, late cron runs). After the close, events already settled as of the option quotes are skipped, and a run that finds no open Kalshi markets is logged as `partial`, not `failed`.
@@ -128,7 +128,7 @@ GitHub may pause scheduled workflows in repositories with no activity for 60 day
 ## Data and licensing
 
 - **Kalshi:** public read-only market-data endpoints. There is no account, no authentication and no trading. Requests are throttled with retries and back-off.
-- **Cboe:** the public delayed-quote JSON. **Raw option quotes are not committed.** Only derived statistics are stored: fitted forward, diagnostics, probabilities and CDF grids. Set `KME_KEEP_RAW=1` to keep raw payloads locally (git-ignored).
+- **Options:** Yahoo Finance's 15-minute delayed SPX chain through `yfinance` (`rnd.io.yahoo`), an unofficial interface that can change without notice; a failed fetch is logged and the run skipped. With a `MARKETDATA_TOKEN` secret, Market Data's licensed OPRA feed (`rnd.io.marketdata`) is used instead. Until 2026-11-19, Cboe's public delayed-quote JSON. **Raw option quotes are not committed.** Only derived statistics are stored: fitted forward, diagnostics, probabilities and CDF grids. Set `KME_KEEP_RAW=1` to keep raw payloads locally (git-ignored).
 - **Backfill:** uses end-of-day option files that you obtain yourself, under that vendor's terms. Files without an option root cannot tell SPXW from the AM-settled SPX monthly, so third-Friday expiries are dropped.
 
 ## Limitations

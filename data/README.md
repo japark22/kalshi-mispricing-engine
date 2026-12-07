@@ -9,4 +9,4 @@ Written by `python -m kme ...`. Only derived statistics and public Kalshi top-of
 | `rnd/YYYY-MM-DD/HHMMSSZ_<event>.csv.gz` | Option-implied CDF (with band) and density on a 5-point grid, for PIT and tilt analysis. |
 | `outcomes.csv` | Kalshi settlement results per contract, joined only after the event date and cross-checked against the settlement level. |
 | `run_log.csv` | `run_time, stage, status, count, error_summary` for every stage of every run. |
-| `raw/` | Optional local copy of raw Cboe quotes (`KME_KEEP_RAW=1`). Git-ignored. |
+| `raw/` | Optional local copy of raw option quotes (`KME_KEEP_RAW=1`). Git-ignored. |

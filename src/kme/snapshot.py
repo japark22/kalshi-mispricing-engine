@@ -24,12 +24,15 @@ from __future__ import annotations
 
 import gzip
 import json
+import os
 import traceback
 
 import numpy as np
 import pandas as pd
 
 from rnd.bootstrap import total_uncertainty
+from rnd.io import marketdata as md
+from rnd.io import yahoo
 from rnd.io.cboe import asof_time, chain_from_table, parse_cboe_delayed
 
 from . import config
@@ -41,8 +44,48 @@ from .storage import PANEL_COLS, append_csv, log_stage, paths, utcnow
 ET = config.ET
 
 
-def fetch_options() -> dict:
-    return get_json(config.CBOE_URL, timeout=60)
+class NotFetched(Exception):
+    """The chain was deliberately not requested (outside the US session or no same-day expiry)."""
+
+
+def in_session(now_et: pd.Timestamp) -> bool:
+    """Weekday between 09:50 and 16:30 ET: a 15-minute delayed chain then holds session quotes."""
+    t = now_et.hour * 60 + now_et.minute
+    return now_et.weekday() < 5 and 9 * 60 + 50 <= t <= 16 * 60 + 30
+
+
+def fetch_options(force: bool = False) -> dict:
+    """The current SPX chain: Yahoo Finance by default, Market Data when MARKETDATA_TOKEN is set.
+
+    ``force`` skips the session check (used by ``kme smoke`` to test connectivity at any hour).
+    """
+    if os.environ.get("KME_USE_CBOE") == "1":          # Cboe's public JSON, refused to scripts since 2026-11-20
+        return get_json(config.CBOE_URL, timeout=60)
+    now = pd.Timestamp.now(tz=ET)
+    if not force and not in_session(now):
+        raise NotFetched(f"{now:%a %H:%M} ET is outside the US session; chain not requested")
+    today = now.date()
+    if os.environ.get("MARKETDATA_TOKEN"):
+        exps = [e for e in md.expirations("SPX") if 0 <= (e - today).days <= config.MD_DAYS_AHEAD]
+        if not exps:
+            raise NotFetched(f"no SPX expiry listed for {today} (holiday?)")
+        payload = md.fetch_spx_chain(exps, strike_limit=config.MD_STRIKE_LIMIT)
+        payload["fetched_utc"] = pd.Timestamp.now(tz="UTC").isoformat()
+        return payload
+    payload = yahoo.fetch_chain(
+        lambda listed: [e for e in listed if 0 <= (e - today).days <= config.MAX_EVENT_DAYS_AHEAD])
+    if not payload["expiries"]:
+        raise NotFetched(f"no SPX expiry listed within {config.MAX_EVENT_DAYS_AHEAD} days of {today} (holiday?)")
+    return payload
+
+
+def parse_options(payload: dict):
+    """Dispatch on layout: Market Data (``optionSymbol`` arrays), Yahoo (``contracts``), Cboe (``data.options``)."""
+    if "optionSymbol" in payload:
+        return md.parse_chain(payload)
+    if payload.get("source") == "yahoo":
+        return yahoo.parse_chain(payload)
+    return parse_cboe_delayed(payload)
 
 
 def fetch_kalshi_open() -> pd.DataFrame:
@@ -78,9 +121,14 @@ def run_snapshot(fetch_options=fetch_options, fetch_kalshi=fetch_kalshi_open, fe
 
     # ---- stage 1: options ------------------------------------------------
     try:
-        payload = fetch_options()
+        try:
+            payload = fetch_options()
+        except NotFetched as e:
+            log_stage("snapshot_options", "partial", 0, str(e), run_time)
+            out["status"], out["reason"] = "skipped_closed", str(e)
+            return out
         t_fetch = now or utcnow()
-        opts, meta = parse_cboe_delayed(payload)
+        opts, meta = parse_options(payload)
         if opts.empty:
             raise ValueError("empty option payload")
         t_asof = asof_time(opts, t_fetch)
@@ -93,7 +141,7 @@ def run_snapshot(fetch_options=fetch_options, fetch_kalshi=fetch_kalshi_open, fe
                              f"US market closed. Run between 09:35 and 16:00 ET (21:35-04:00 HKT during US DST).")
             return out
         if config.KEEP_RAW:
-            p = paths()["raw"] / f"{t_fetch:%Y-%m-%d}" / f"cboe_{t_fetch:%H%M%S}Z.json.gz"
+            p = paths()["raw"] / f"{t_fetch:%Y-%m-%d}" / f"options_{t_fetch:%H%M%S}Z.json.gz"
             p.parent.mkdir(parents=True, exist_ok=True)
             with gzip.open(p, "wt") as f:
                 json.dump(payload, f)

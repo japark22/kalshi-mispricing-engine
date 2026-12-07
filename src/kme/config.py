@@ -12,7 +12,16 @@ ET = "America/New_York"
 
 # --- sources (public endpoints) ---------------------------------------------
 KALSHI_BASE = os.environ.get("KME_KALSHI_BASE", "https://api.elections.kalshi.com/trade-api/v2")
+# Cboe's public delayed JSON (used until 2026-11-19) refuses automated requests since
+# 2026-11-20. The chain now comes from Yahoo Finance (rnd.io.yahoo, ~15 min delayed), or
+# from Market Data's licensed OPRA feed (rnd.io.marketdata) when MARKETDATA_TOKEN is set.
+# The Cboe URL stays for replaying saved payloads (KME_USE_CBOE=1).
 CBOE_URL = os.environ.get("KME_CBOE_URL", "https://cdn.cboe.com/api/global/delayed_quotes/options/_SPX.json")
+# Market Data only: it bills delayed quotes per contract, so each request is one expiry narrowed to
+# MD_STRIKE_LIMIT strikes around the money (about 2 x MD_STRIKE_LIMIT credits). Same-day only
+# by default: that is the horizon the scorer and the model-error tolerance use.
+MD_STRIKE_LIMIT = int(os.environ.get("KME_MD_STRIKES", "200"))
+MD_DAYS_AHEAD = int(os.environ.get("KME_MD_DAYS_AHEAD", "0"))
 SERIES = [s.strip() for s in os.environ.get("KME_SERIES", "KXINX").split(",") if s.strip()]
 USER_AGENT = os.environ.get(
     "KME_USER_AGENT",

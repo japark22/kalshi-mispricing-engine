@@ -100,3 +100,64 @@ def test_failures_are_logged_not_raised(tmp_project):
     out = run_snapshot(fetch_options=boom, now=pd.Timestamp("2026-10-05 18:00", tz="UTC"))
     log = read_run_log()
     assert out["status"] == "failed" and log.iloc[-1]["status"] == "failed" and "blocked" in log.iloc[-1]["error_summary"]
+
+
+def _to_marketdata(payload):
+    """Re-express a simulated Cboe payload in Market Data's documented layout (parallel arrays, unix s)."""
+    cols = {k: [] for k in ("optionSymbol", "bid", "ask", "bidSize", "askSize", "updated")}
+    for o in payload["data"]["options"]:
+        cols["optionSymbol"].append(o["option"])
+        cols["bid"].append(o["bid"])
+        cols["ask"].append(o["ask"])
+        cols["bidSize"].append(o.get("bid_size"))
+        cols["askSize"].append(o.get("ask_size"))
+        t = pd.Timestamp(o["last_trade_time"]).tz_localize("America/New_York")
+        cols["updated"].append(int(t.timestamp()))
+    return {"s": "ok", **cols}
+
+
+def test_snapshot_works_on_a_marketdata_payload(tmp_project):
+    import kme.kalshi as K
+    d = pd.Timestamp("2026-10-05").date()
+    now, model, payload, mk = _day(d, 0)
+    out = run_snapshot(fetch_options=lambda p=_to_marketdata(payload): p,
+                       fetch_kalshi=lambda: K.markets_frame(mk), fetch_candles=fake_candles(mk), now=now, n_boot=5)
+    assert out["status"] == "success", read_run_log().tail(3).to_dict("records")
+    panel = read_panel()
+    assert abs(panel["q_point"].sum() - 1) < 0.01
+    assert (pd.to_datetime(panel["asof_utc"]) <= pd.to_datetime(panel["options_fetch_utc"])).all()
+
+
+def test_marketdata_chain_is_not_requested_outside_the_session(tmp_project, monkeypatch):
+    from kme import snapshot as S
+    assert S.in_session(pd.Timestamp("2026-10-05 10:30", tz="America/New_York"))
+    assert not S.in_session(pd.Timestamp("2026-10-05 09:40", tz="America/New_York"))
+    assert not S.in_session(pd.Timestamp("2026-10-04 12:00", tz="America/New_York"))   # Sunday
+
+    def closed():
+        raise S.NotFetched("outside the US session")
+    out = run_snapshot(fetch_options=closed, now=pd.Timestamp("2026-10-05 12:00", tz="UTC"))
+    log = read_run_log()
+    assert out["status"] == "skipped_closed" and log.iloc[-1]["status"] == "partial"
+
+
+def _to_yahoo(payload):
+    """Re-express a simulated Cboe payload as rnd.io.yahoo stores it (no sizes, unix last-trade times)."""
+    contracts = []
+    for o in payload["data"]["options"]:
+        t = pd.Timestamp(o["last_trade_time"]).tz_localize("America/New_York")
+        contracts.append(dict(contractSymbol=o["option"], lastTradeDate=int(t.timestamp()), bid=o["bid"],
+                              ask=o["ask"], volume=None, openInterest=None, impliedVolatility=None, lastPrice=None))
+    return {"source": "yahoo", "fetched_utc": None, "expiries": [], "underlying": {}, "contracts": contracts}
+
+
+def test_snapshot_works_on_a_yahoo_payload(tmp_project):
+    import kme.kalshi as K
+    d = pd.Timestamp("2026-10-05").date()
+    now, model, payload, mk = _day(d, 0)
+    out = run_snapshot(fetch_options=lambda p=_to_yahoo(payload): p,
+                       fetch_kalshi=lambda: K.markets_frame(mk), fetch_candles=fake_candles(mk), now=now, n_boot=5)
+    assert out["status"] == "success", read_run_log().tail(3).to_dict("records")
+    panel = read_panel()
+    assert abs(panel["q_point"].sum() - 1) < 0.01
+    assert (pd.to_datetime(panel["asof_utc"]) <= pd.to_datetime(panel["options_fetch_utc"])).all()
