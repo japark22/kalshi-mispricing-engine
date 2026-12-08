@@ -1,16 +1,20 @@
 name: collect
 
-# Intraday snapshots every 15 minutes, 13:00-20:45 UTC, which covers the US session in
-# both EDT and EST. GitHub delays or drops scheduled runs under load, so slots are dense
-# and the collector decides: outside 09:50-16:30 ET it does not request the chain, a
-# stale-chain guard skips late runs, and the scorer later picks one snapshot per event
+# Intraday snapshots through the US session. GitHub starts scheduled runs late or not at
+# all under load (on 2026-12-07 none of 32 fifteen-minute slots started during the session),
+# so each snapshot run is one long job: scripts/session_loop.sh waits for the open, takes a
+# snapshot every 15 minutes until 16:30 ET, and commits after each one. Three start slots
+# (12:00, 15:00, 18:00 UTC) cover the session in EDT and EST even when GitHub delays them
+# by hours; runs queue behind each other, and the scorer later picks one snapshot per event
 # (the one closest to 120 min before settlement).
-# The option chain comes from Yahoo Finance (about 15 minutes delayed); Cboe's public
-# JSON, used until 2026-11-19, now refuses automated requests. With a MARKETDATA_TOKEN
-# secret the licensed Market Data feed is used instead.
+# The option chain comes from Yahoo Finance (about 15 minutes delayed); Cboe's public JSON,
+# used until 2026-11-19, now refuses automated requests. With a MARKETDATA_TOKEN secret the
+# licensed Market Data feed is used instead.
 on:
   schedule:
-    - cron: "*/15 13-20 * * 1-5"
+    - cron: "0 12 * * 1-5"
+    - cron: "0 15 * * 1-5"
+    - cron: "0 18 * * 1-5"
     - cron: "30 13 * * 1-6"     # next-morning settlement join + report
   workflow_dispatch:
     inputs:
@@ -21,14 +25,14 @@ on:
 permissions:
   contents: write
 
-concurrency:
-  group: collect
+concurrency:                  # settlement must not wait behind a six-hour snapshot loop
+  group: collect-${{ (github.event.schedule == '30 13 * * 1-6' || inputs.task == 'settle-report') && 'settle' || 'snapshot' }}
   cancel-in-progress: false
 
 jobs:
   run:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 350
     steps:
       - uses: actions/checkout@v5
         with:
@@ -40,8 +44,14 @@ jobs:
       - run: pip install -r requirements.txt && pip install -e . --no-deps
       - run: echo "JOB_START=$(date -u +%Y-%m-%dT%H:%M:%S)" >> "$GITHUB_ENV"
 
-      - name: snapshot
-        if: (github.event_name == 'schedule' && github.event.schedule != '30 13 * * 1-6') || inputs.task == 'snapshot'
+      - name: snapshot loop (session)
+        if: github.event_name == 'schedule' && github.event.schedule != '30 13 * * 1-6'
+        run: bash scripts/session_loop.sh
+        env:
+          MARKETDATA_TOKEN: ${{ secrets.MARKETDATA_TOKEN }}
+
+      - name: one snapshot
+        if: inputs.task == 'snapshot'
         run: python -m kme snapshot || true      # failures are recorded in data/run_log.csv
         env:
           MARKETDATA_TOKEN: ${{ secrets.MARKETDATA_TOKEN }}
@@ -60,14 +70,7 @@ jobs:
 
       - name: commit derived data
         if: inputs.task != 'smoke'
-        run: |
-          git config user.name "kme-bot"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data results
-          git diff --cached --quiet && exit 0
-          git commit -m "data: $(date -u +%Y-%m-%dT%H:%MZ)"
-          for i in 1 2 3; do git pull --rebase && git push && exit 0; sleep $((i*5)); done
-          exit 1
+        run: bash scripts/commit_data.sh
 
       - name: fail loudly if a stage failed in this run (GitHub then e-mails you)
         if: inputs.task != 'smoke'
