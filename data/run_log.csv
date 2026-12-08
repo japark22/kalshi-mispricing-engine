@@ -234,3 +234,4 @@ run_time,stage,status,count,error_summary
 2026-12-04T21:32:36.637775+00:00,report,success,1410,
 2026-12-05T21:22:39.973341+00:00,settle,success,0,
 2026-12-05T21:22:41.020755+00:00,report,success,1410,
+2026-12-08T02:41:39.860925+00:00,snapshot_options,partial,0,Mon 21:41 ET is outside the US session; chain not requested
