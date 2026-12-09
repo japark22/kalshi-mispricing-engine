@@ -50,3 +50,14 @@ For a power-utility representative agent, θ equals relative risk aversion. At a
 | Backfill uses only candles closed at or before the decision time | `kalshi.quote_at` | `test_kalshi_parsing::test_quote_at_never_uses_a_future_candle` |
 | Stale option chains are not used | `snapshot.options_freshness` | `test_end_to_end::test_stale_chain_is_skipped` |
 | Failures are logged, never silently dropped | every stage | `test_end_to_end::test_failures_are_logged_not_raised` |
+
+## 6. Long-history calibration (Kalshi archive only)
+
+`kme.calibration` asks whether Kalshi's own quotes are unbiased probabilities, using every settled event of the series rather than the days on which an option snapshot exists.
+
+- **Decision time.** 120 minutes before each market's `close_time`. The quote is the last 1-minute candle closed at or before that time over a 12-hour lookback (`kalshi.quote_at`), the same point-in-time read as the main panel. The historical archive sends candle prices as dollar strings under `close`; the live path sends `close_dollars`; `kalshi._close` reads both.
+- **Outcomes.** The event's settlement records, accepted only when the settlement level agrees with every contract's result (the rule `settle.py` uses).
+- **Sample for H1/H2.** Contracts with a posted bid (bid ≥ 0.01, ask ≤ 0.99). A 0.00 / 0.01 quote has a mid of 0.5¢ purely because of the tick; counting it would create a favourite-longshot bias by construction.
+- **Tests.** Gap between realised frequency and mean mid per fixed price bin; slope of outcome on mid against one (the contracts of an event are exhaustive, which ties the intercept to the slope, so only the slope is tested); after-fee P&L per contract of three fixed trades. All standard errors are clustered by event. Nothing is tested below `MIN_DAYS_FOR_INFERENCE` events.
+- **Limits.** No sizes in candles; today's fee schedule is applied to every date; the decision time is fixed at one horizon.
+

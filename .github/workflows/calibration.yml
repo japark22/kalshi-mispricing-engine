@@ -1,0 +1,40 @@
+name: calibration
+
+# Long-history calibration of Kalshi's daily S&P range quotes (src/kme/calibration.py).
+# Reads settled events and their one-minute candles from Kalshi's public archive, so it
+# needs no option data. Resumable: finished events are skipped, and a run stops cleanly
+# before the job limit. Saturdays add the week's events; a manual run does the backfill.
+on:
+  schedule:
+    - cron: "0 14 * * 6"
+  workflow_dispatch:
+    inputs:
+      max_events:
+        description: "settled events to add in this run"
+        default: "700"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: calibration
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.ref }}
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt && pip install -e . --no-deps
+      - name: collect settled events and rebuild the report
+        run: python -m kme calibrate --max-events ${{ inputs.max_events || '700' }} --max-minutes 300
+      - name: commit derived data
+        if: always()
+        run: bash scripts/commit_data.sh

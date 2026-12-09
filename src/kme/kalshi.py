@@ -91,28 +91,50 @@ def list_markets(series_ticker: str | None = None, event_ticker: str | None = No
     return out
 
 
+def event_markets_with_source(event_ticker: str) -> tuple[list[dict], bool]:
+    """(markets of one event, True if they came from the historical archive)."""
+    ms = list_markets(event_ticker=event_ticker)
+    if ms:
+        return ms, False
+    return list_markets(event_ticker=event_ticker, historical=True), True
+
+
 def event_markets(event_ticker: str) -> list[dict]:
     """All markets of one event, falling back to the historical archive."""
-    ms = list_markets(event_ticker=event_ticker)
-    if not ms:
-        ms = list_markets(event_ticker=event_ticker, historical=True)
-    return ms
+    return event_markets_with_source(event_ticker)[0]
 
 
-def candlesticks(series: str, ticker: str, start_ts: int, end_ts: int, period: int = 1) -> list[dict]:
-    """1-minute (or 60/1440) candles; live path first, historical path as fallback."""
+def candlesticks(series: str, ticker: str, start_ts: int, end_ts: int, period: int = 1,
+                 historical_first: bool = False) -> list[dict]:
+    """1-minute (or 60/1440) candles from the live path and the historical archive.
+
+    The live path is tried first unless ``historical_first`` (saves a request per market
+    when the event is known to be archived); the other path is the fallback.
+    """
     params = dict(start_ts=int(start_ts), end_ts=int(end_ts), period_interval=int(period))
-    js = get_json(f"{config.KALSHI_BASE}/series/{series}/markets/{ticker}/candlesticks", params, allow_404=True)
-    if not js or not js.get("candlesticks"):
-        js = get_json(f"{config.KALSHI_BASE}/historical/markets/{ticker}/candlesticks", params, allow_404=True)
-    return (js or {}).get("candlesticks", []) or []
+    urls = [f"{config.KALSHI_BASE}/series/{series}/markets/{ticker}/candlesticks",
+            f"{config.KALSHI_BASE}/historical/markets/{ticker}/candlesticks"]
+    for url in (urls[::-1] if historical_first else urls):
+        js = get_json(url, params, allow_404=True)
+        if js and js.get("candlesticks"):
+            return js["candlesticks"]
+    return []
 
 
 def _close(side: dict | None) -> float:
+    """Closing price of one side of a candle, in dollars.
+
+    Three layouts exist (checked against the API on 2026-12-09): the live path sends
+    ``close_dollars`` ("0.3900"); the historical archive sends ``close`` as a dollar
+    string ("0.6200"); very old payloads sent ``close`` as integer cents (62).
+    """
     side = side or {}
     v = _num(side.get("close_dollars"))
-    if np.isnan(v) and side.get("close") is not None:      # legacy integer cents
-        v = _num(side.get("close")) / 100.0
+    if np.isnan(v) and side.get("close") is not None:
+        raw = side.get("close")
+        v = _num(raw)
+        if not (isinstance(raw, str) and "." in raw):       # legacy integer cents
+            v = v / 100.0
     return v
 
 

@@ -101,6 +101,18 @@ How to read the results:
 - If $\theta_{\text{Kalshi}} \approx 0$, Kalshi is tracking the option market.
 - What is left after the tilt is the candidate for genuine mispricing.
 
+## Is Kalshi itself calibrated? A long-history study
+
+The comparison with options gains one settled event per trading day. Kalshi's public archive, however, already holds every settled daily S&P range event with one-minute quote candles, so a prior question can be answered with real statistical power and no option data: **when a contract was quoted at p two hours before the close, did it pay off a fraction p of the time?**
+
+[`results/CALIBRATION.md`](results/CALIBRATION.md) is rebuilt by `python -m kme calibrate` ([workflow](.github/workflows/calibration.yml)) and reports:
+
+- **Calibration by price**: realised frequency against the quoted mid in fixed bins.
+- **Favourite-longshot bias**: the slope of outcome on mid, tested against one.
+- **After costs**: the P&L of three fixed trades at executable prices after the taker fee (sell longshots, buy favourites, and buy longshots as the mirror).
+
+The decision time, bins, trades and tests were written down before any outcome was read ([`src/kme/calibration.py`](src/kme/calibration.py)). Quotes are point-in-time (the last candle closed at or before the decision time), standard errors are clustered by event because an event's contracts are mutually exclusive, and contracts quoted 0.00 / 0.01 are kept out of the regression because their mid is set by the one-cent tick. Candles carry no sizes, so this measures bias in prices, not the capacity of a strategy.
+
 ## Run it
 
 ```bash
@@ -112,6 +124,7 @@ python -m kme smoke        # do both public endpoints answer and parse? (run thi
 python -m kme snapshot     # one live snapshot (US market hours)
 python -m kme settle       # join outcomes for past events
 python -m kme report       # rebuild results/REPORT.md
+python -m kme calibrate --max-events 20   # long-history calibration (Kalshi archive only)
 python -m kme backfill path/to/eod_options.csv   # optional: your own EOD option files
 pytest -q                  # offline tests, no network needed
 ```
@@ -144,7 +157,8 @@ GitHub may pause scheduled workflows in repositories with no activity for 60 day
 
 ```
 src/kme/      kalshi.py (client) · snapshot.py (collector) · settle.py · model.py (contract→probability)
-              edge.py (funnel) · score.py (log score, DM, PIT) · tilt.py (pricing kernel) · backfill.py · report.py
+              edge.py (funnel) · score.py (log score, DM, PIT) · tilt.py (pricing kernel) · calibration.py (long-history
+              calibration) · backfill.py · report.py
 tests/        offline tests on API-shaped synthetic data, incl. point-in-time and end-to-end
 data/         derived panel, CDF grids, outcomes, run log (see data/README.md)
 results/      REPORT.md + figures, rebuilt by `python -m kme report`

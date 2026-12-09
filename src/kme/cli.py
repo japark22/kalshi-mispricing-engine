@@ -1,4 +1,4 @@
-"""Command line: python -m kme {snapshot,settle,report,backfill,smoke}."""
+"""Command line: python -m kme {snapshot,settle,report,calibrate,backfill,smoke}."""
 from __future__ import annotations
 
 import argparse
@@ -15,6 +15,10 @@ def main(argv=None):
     b = sub.add_parser("backfill", help="historical rows from EOD option files + Kalshi candles")
     b.add_argument("files", nargs="+")
     b.add_argument("--series", default="KXINX")
+    c = sub.add_parser("calibrate", help="long-history calibration of Kalshi quotes (no option data)")
+    c.add_argument("--max-events", type=int, default=60, help="settled events to add in this run")
+    c.add_argument("--max-minutes", type=float, default=None, help="stop collecting after this long")
+    c.add_argument("--report-only", action="store_true")
     sub.add_parser("smoke", help="check that both public endpoints answer and parse")
     a = ap.parse_args(argv)
 
@@ -28,6 +32,16 @@ def main(argv=None):
         from .report import build_report
         build_report()
         out = {"report": "results/REPORT.md"}
+    elif a.cmd == "calibrate":
+        from .calibration import build_report as calibration_report, collect
+        out = {} if a.report_only else collect(max_events=a.max_events, max_minutes=a.max_minutes)
+        calibration_report()
+        out["report"] = "results/CALIBRATION.md"
+        import os
+        if os.environ.get("GITHUB_ACTIONS"):
+            print(f"::notice title=calibration::{json.dumps(out, default=str)[:900]}")
+        if out.get("events_written") == 0 and out.get("problems"):
+            out["status"] = "failed"
     elif a.cmd == "backfill":
         from .backfill import backfill_file
         out = {f: backfill_file(f, series=a.series) for f in a.files}
