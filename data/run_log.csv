@@ -240,3 +240,5 @@ run_time,stage,status,count,error_summary
 2026-12-08T23:51:10.389876+00:00,snapshot_options,partial,0,Tue 18:51 ET is outside the US session; chain not requested
 2026-12-09T00:12:37.840633+00:00,settle,success,0,
 2026-12-09T00:12:38.702590+00:00,report,success,1410,
+2026-12-09T07:43:08.841269+00:00,calibration_collect,success,457,243 events not usable
+2026-12-09T09:21:27.645300+00:00,calibration_report,success,456,

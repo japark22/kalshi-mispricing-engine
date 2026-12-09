@@ -1,0 +1,4 @@
+rule,trades,events,mean_price,win_rate,mean_pnl,se,t,return_on_cost
+"sell longshots (buy NO at 1 - bid, mid <= 0.10)",1088,406,0.970285,0.965993,-0.00630919,0.00531905,-1.18615,-0.00650241
+"buy favourites (buy YES at ask, mid >= 0.50)",203,201,0.667783,0.62069,-0.0618379,0.0343207,-1.80177,-0.0926018
+"buy longshots (buy YES at ask, mid <= 0.10)",11889,456,0.0304164,0.00344857,-0.0289814,0.00147835,-19.6038,-0.952824
