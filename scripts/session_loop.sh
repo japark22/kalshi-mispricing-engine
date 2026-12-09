@@ -1,25 +1,48 @@
 #!/usr/bin/env bash
 # Snapshot loop for one GitHub Actions job.
 #
-# GitHub starts scheduled workflows late or not at all under load (on 2026-12-07 no
-# 15-minute slot started during the US session). One job therefore stays alive and
-# takes a snapshot every KME_LOOP_INTERVAL seconds while the session is open, waits
-# if it started early, and stops after 16:30 ET or before GitHub's 6-hour job limit.
+# GitHub starts scheduled workflows hours late (see collect.yml), so the workflow asks
+# for a run every hour and this script decides what that run does when it starts:
+#   after 16:30 ET or at a weekend      -> leave at once
+#   more than KME_EARLY_MIN before open -> leave at once; a later start will take over
+#   otherwise                           -> wait for the open, then take a snapshot every
+#                                          KME_LOOP_INTERVAL seconds until 16:30 ET or
+#                                          until GitHub's 6-hour job limit is near
 # Each snapshot is committed at once, so a cancelled job loses nothing.
 set -u
 INTERVAL=${KME_LOOP_INTERVAL:-900}
 DEADLINE=$(( $(date +%s) + ${KME_LOOP_MAX_MIN:-335} * 60 ))
 
+EARLY_MIN=${KME_EARLY_MIN:-120}
+
+# Prints: after | early | before | open   (KME_NOW overrides the clock, for tests)
 phase() {
-  python - <<'PY'
+  EARLY_MIN="$EARLY_MIN" python - <<'PY'
+import os
 import pandas as pd
-t = pd.Timestamp.now(tz="America/New_York")
+now = os.environ.get("KME_NOW")
+t = pd.Timestamp(now, tz="America/New_York") if now else pd.Timestamp.now(tz="America/New_York")
 m = t.hour * 60 + t.minute
-print("after" if t.weekday() >= 5 or m > 16 * 60 + 30 else ("before" if m < 9 * 60 + 50 else "open"))
+start = 9 * 60 + 50
+if t.weekday() >= 5 or m > 16 * 60 + 30:
+    print("after")
+elif m < start - int(os.environ["EARLY_MIN"]):
+    print("early")
+elif m < start:
+    print("before")
+else:
+    print("open")
 PY
 }
 
+if [ "${1:-}" = "--phase" ]; then phase; exit 0; fi
+
 n=0
+p=$(phase)
+if [ "$p" = "early" ]; then
+  echo "::notice title=session loop::started more than $EARLY_MIN min before the open; leaving it to a later start"
+  exit 0
+fi
 while [ "$(date +%s)" -lt "$DEADLINE" ]; do
   p=$(phase)
   if [ "$p" = "after" ]; then

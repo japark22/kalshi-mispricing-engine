@@ -1,25 +1,26 @@
 name: collect
 
-# Intraday snapshots through the US session. GitHub starts scheduled runs late or not at
-# all under load (on 2026-12-07 none of 32 fifteen-minute slots started during the session),
-# so each snapshot run is one long job: scripts/session_loop.sh waits for the open, takes a
-# snapshot every 15 minutes until 16:30 ET, and commits after each one. Three start slots
-# (12:00, 15:00, 18:00 UTC) cover the session in EDT and EST even when GitHub delays them
-# by hours; runs queue behind each other, and the scorer later picks one snapshot per event
-# (the one closest to 120 min before settlement).
+# Intraday snapshots through the US session. GitHub starts this repository's scheduled runs
+# very late: on 2026-12-07 none of 32 fifteen-minute slots started during the session, and
+# on 2026-12-08 and 12-09 the three session slots started 9 to 11 hours late, after the
+# close. A start time therefore cannot be chosen. Instead a run is requested every hour,
+# and scripts/session_loop.sh decides what to do when it actually starts: leave at once
+# if the session is over or more than two hours away, otherwise wait for the open and
+# take a snapshot every 15 minutes until 16:30 ET, committing after each one. Runs queue
+# behind each other, so a loop that reaches the job limit is continued by the next start.
+# The scorer later picks one snapshot per event (the one closest to 120 min before
+# settlement). `task: loop` starts the same loop by hand.
 # The option chain comes from Yahoo Finance (about 15 minutes delayed); Cboe's public JSON,
 # used until 2026-11-19, now refuses automated requests. With a MARKETDATA_TOKEN secret the
 # licensed Market Data feed is used instead.
 on:
   schedule:
-    - cron: "0 12 * * 1-5"
-    - cron: "0 15 * * 1-5"
-    - cron: "0 18 * * 1-5"
+    - cron: "7 * * * 1-5"       # hourly: whichever start lands near the session runs the loop
     - cron: "30 13 * * 1-6"     # next-morning settlement join + report
   workflow_dispatch:
     inputs:
       task:
-        description: "snapshot | settle-report | smoke"
+        description: "snapshot | loop | settle-report | smoke"
         default: "smoke"
 
 permissions:
@@ -45,7 +46,7 @@ jobs:
       - run: echo "JOB_START=$(date -u +%Y-%m-%dT%H:%M:%S)" >> "$GITHUB_ENV"
 
       - name: snapshot loop (session)
-        if: github.event_name == 'schedule' && github.event.schedule != '30 13 * * 1-6'
+        if: (github.event_name == 'schedule' && github.event.schedule != '30 13 * * 1-6') || inputs.task == 'loop'
         run: bash scripts/session_loop.sh
         env:
           MARKETDATA_TOKEN: ${{ secrets.MARKETDATA_TOKEN }}

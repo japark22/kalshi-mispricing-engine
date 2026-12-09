@@ -61,6 +61,24 @@ def quotes_path():
     return config.DATA / "calibration" / "quotes.csv"
 
 
+def skipped_path():
+    return config.DATA / "calibration" / "skipped.csv"
+
+
+def read_skipped() -> pd.DataFrame:
+    """Events examined once and found unusable for good, with the reason."""
+    p = skipped_path()
+    if not p.exists():
+        return pd.DataFrame(columns=["event_ticker", "reason", "checked"])
+    return pd.read_csv(p).drop_duplicates("event_ticker", keep="last")
+
+
+# Reasons that will not change: such an event is recorded and never fetched again.
+# An event that has not settled yet is not on this list; it is simply tried again.
+PERMANENT = {"no markets listed", "no range or tail contracts", "no single settlement level",
+             "settlement level contradicts the recorded results"}
+
+
 def read_quotes() -> pd.DataFrame:
     p = quotes_path()
     if not p.exists():
@@ -86,7 +104,13 @@ def list_settled_events(series: str, max_pages: int = 20) -> list[str]:
 
 def event_quotes(event_ticker: str, series: str, fetch_event=event_markets_with_source,
                  fetch_candles=candlesticks, today=None) -> pd.DataFrame | None:
-    """Decision-time quotes and outcomes of one settled event; None if it is not usable.
+    """Decision-time quotes and outcomes of one settled event; None if it is not usable."""
+    return event_quotes_why(event_ticker, series, fetch_event, fetch_candles, today)[0]
+
+
+def event_quotes_why(event_ticker: str, series: str, fetch_event=event_markets_with_source,
+                     fetch_candles=candlesticks, today=None) -> tuple[pd.DataFrame | None, str]:
+    """(quotes, "") for a usable event, (None, reason) otherwise.
 
     ``fetch_event`` may return the market list or (market list, came_from_archive).
     """
@@ -97,20 +121,24 @@ def event_quotes(event_ticker: str, series: str, fetch_event=event_markets_with_
             return candlesticks(s, t, a, b, period, historical_first=True)
     m = markets_frame(markets)
     if m.empty:
-        return None
+        return None, "no markets listed"
     m = m[m["strike_type"].isin(SUPPORTED)].copy()
-    if m.empty or not m["result"].isin(["yes", "no"]).all():
-        return None
+    if m.empty:
+        return None, "no range or tail contracts"
+    if not m["result"].isin(["yes", "no"]).all():
+        return None, "results not final"
     today = today or utcnow().tz_convert(config.ET).date()
     if m["event_date"].isna().any() or pd.Timestamp(m["event_date"].iloc[0]).date() >= today:
-        return None
+        return None, "event date missing or not yet past"
     levels = m["expiration_value"].dropna().unique()
     level = float(levels[0]) if len(levels) == 1 else np.nan
+    if not np.isfinite(level):
+        return None, "no single settlement level"
     y = (m["result"] == "yes").astype(float).to_numpy()
     check = realized_yes(m["strike_type"], m["floor_strike"], m["cap_strike"], level)
     known = ~np.isnan(check)
-    if not (np.isfinite(level) and np.all(check[known] == y[known])):
-        return None                                   # same consistency rule as settle.py
+    if not np.all(check[known] == y[known]):         # same consistency rule as settle.py
+        return None, "settlement level contradicts the recorded results"
     rows = []
     for r, yes in zip(m.itertuples(index=False), y):
         close_ts = int(pd.Timestamp(r.close_time).timestamp())
@@ -121,7 +149,7 @@ def event_quotes(event_ticker: str, series: str, fetch_event=event_markets_with_
                          close_time=r.close_time, decision_ts=t, yes_bid=q["yes_bid"], yes_ask=q["yes_ask"],
                          kalshi_quote_ts=q["kalshi_quote_ts"], volume=r.volume, yes=yes,
                          settlement_level=level))
-    return pd.DataFrame(rows, columns=QUOTE_COLS)
+    return pd.DataFrame(rows, columns=QUOTE_COLS), ""
 
 
 def collect(series: str | None = None, max_events: int = 60, list_events=list_settled_events,
@@ -135,28 +163,35 @@ def collect(series: str | None = None, max_events: int = 60, list_events=list_se
     deadline = None if max_minutes is None else time.time() + 60 * max_minutes
     series = series or config.SERIES[0]
     run_time = now or utcnow()
-    done = set(read_quotes()["event_ticker"])
+    done = set(read_quotes()["event_ticker"]) | set(read_skipped()["event_ticker"])
     pending = [e for e in list_events(series) if e not in done]
     todo = pending[:max_events]
-    written, skipped, problems = 0, 0, []
+    written, skipped, problems, why = 0, 0, [], {}
     attempted = 0
     for ev in todo:
         if deadline is not None and time.time() > deadline:
             break
         attempted += 1
         try:
-            q = event_quotes(ev, series, fetch_event, fetch_candles, today=run_time.tz_convert(config.ET).date())
+            q, reason = event_quotes_why(ev, series, fetch_event, fetch_candles,
+                                         today=run_time.tz_convert(config.ET).date())
             if q is None:
                 skipped += 1
+                why[reason] = why.get(reason, 0) + 1
+                if reason in PERMANENT:          # never ask for this event again
+                    append_csv(skipped_path(), pd.DataFrame(
+                        [dict(event_ticker=ev, reason=reason, checked=run_time.isoformat())]))
                 continue
             append_csv(quotes_path(), q)
             written += 1
         except Exception as e:  # noqa: BLE001 - one bad event must not stop the backfill
             problems.append(f"{ev}: {type(e).__name__}: {e}")
     status = "success" if not problems else ("partial" if written else "failed")
-    note = "; ".join(problems[:5]) + (f"; {skipped} events not usable" if skipped else "")
+    reasons = ", ".join(f"{n} {r}" for r, n in sorted(why.items(), key=lambda kv: -kv[1]))
+    note = "; ".join(problems[:5]) + (f"; {skipped} events not usable ({reasons})" if skipped else "")
     log_stage("calibration_collect", status, written, note.strip("; "), run_time)
-    return dict(events_written=written, skipped=skipped, remaining=len(pending) - attempted, problems=problems[:5])
+    return dict(events_written=written, skipped=skipped, reasons=why,
+                remaining=len(pending) - attempted, problems=problems[:5])
 
 
 # ------------------------------------------------------------------- analysis
@@ -183,7 +218,16 @@ def _cluster_mean(x: np.ndarray, cluster: np.ndarray) -> tuple[float, float, int
     g = len(s)
     if g < 2:
         return float(mean), np.nan, g
-    return float(mean), float(np.sqrt(g / (g - 1) * (s ** 2).sum()) / n), g
+    se = float(np.sqrt(g / (g - 1) * (s ** 2).sum()) / n)
+    # Every contract in a bin can have the same outcome and the same mid (all quoted
+    # 0.01/0.02, none settled YES). The deviations are then rounding noise, and a
+    # standard error of 1e-19 is not a standard error.
+    return float(mean), (se if se > 1e-9 else np.nan), g
+
+
+def _t(v) -> str:
+    """A t statistic for a table, or n/a when it cannot be computed."""
+    return "n/a" if v is None or not np.isfinite(v) else f"{v:+.2f}"
 
 
 def bins_table(d: pd.DataFrame) -> pd.DataFrame:
@@ -269,7 +313,7 @@ def build_report() -> str:
               "|---|---:|---:|---:|---:|---:|---:|"]
         for r in bt.itertuples(index=False):
             L.append(f"| {r.bin} | {r.contracts:,} | {r.events:,} | {r.mean_mid:.3f} | {r.realised:.3f} | "
-                     f"{r.gap:+.3f} | {r.t:+.2f} |")
+                     f"{r.gap:+.3f} | {_t(r.t)} |")
         L.append("")
         if n_ev < need:
             L.append(f"Insufficient data for a test (events = {n_ev}, need {need}). The table is descriptive.")
@@ -297,7 +341,7 @@ def build_report() -> str:
                     L.append(f"| {r.rule} | 0 | 0 | | | | | |")
                     continue
                 L.append(f"| {r.rule} | {r.trades:,} | {r.events:,} | {r.mean_price:.3f} | {r.win_rate:.1%} | "
-                         f"{r.mean_pnl * 100:+.2f}¢ | {r.t:+.2f} | {r.return_on_cost:+.1%} |")
+                         f"{r.mean_pnl * 100:+.2f}¢ | {_t(r.t)} | {r.return_on_cost:+.1%} |")
             L += ["", "P&L is per contract at the quoted top of book after the taker fee "
                   f"({config.TAKER_FEE_COEF} × P × (1 − P), rounded up; today's schedule applied to every "
                   "date). Candles carry no sizes, so this "

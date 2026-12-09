@@ -139,3 +139,44 @@ def test_archived_events_query_the_archive_first(monkeypatch):
     assert K.candlesticks("KXINX", "T", 0, 10, 1, historical_first=True) and seen == ["historical"]
     seen.clear()
     assert K.candlesticks("KXINX", "T", 0, 10, 1) and seen == ["live", "historical"]
+
+
+def test_a_bin_with_no_variation_has_no_t_statistic(tmp_project):
+    # every contract quoted 0.01/0.02 and none settled YES: the gap is exactly -0.015 everywhere
+    d = pd.DataFrame({"event_ticker": [f"E{i}" for i in range(40)], "yes": 0.0,
+                      "yes_bid": 0.01, "yes_ask": 0.02})
+    d["mid"] = 0.015
+    row = C.bins_table(d).iloc[0]
+    assert row["gap"] == pytest.approx(-0.015) and np.isnan(row["t"])
+    assert C._t(row["t"]) == "n/a" and C._t(-2.416) == "-2.42" and C._t(None) == "n/a"
+
+
+def test_unusable_events_are_recorded_with_a_reason_and_not_asked_for_again(tmp_project):
+    good = _settled_event("2026-03-02", 6700.0, seed=0)
+    contradicted = [dict(m) for m in _settled_event("2026-03-03", 6710.0, seed=1)]
+    contradicted[3]["result"] = "yes" if contradicted[3]["result"] == "no" else "no"
+    unsettled = [dict(m, result="") for m in _settled_event("2026-03-04", 6720.0, seed=2)]
+    events = {mk[0]["event_ticker"]: mk for mk in (good, contradicted, unsettled)}
+    events["KXINX-EMPTY"] = []
+    asked = []
+
+    def fetch_event(ev):
+        asked.append(ev)
+        return events[ev]
+
+    kw = dict(list_events=lambda s: list(events), fetch_event=fetch_event, fetch_candles=_candles(good),
+              now=pd.Timestamp("2026-04-01", tz="UTC"))
+    a = C.collect(max_events=10, **kw)
+    assert a["events_written"] == 1 and a["skipped"] == 3
+    assert a["reasons"] == {"settlement level contradicts the recorded results": 1,
+                            "results not final": 1, "no markets listed": 1}
+    sk = C.read_skipped().set_index("event_ticker")["reason"].to_dict()
+    assert sk == {contradicted[0]["event_ticker"]: "settlement level contradicts the recorded results",
+                  "KXINX-EMPTY": "no markets listed"}
+    note = read_run_log().iloc[-1]["error_summary"]
+    assert "3 events not usable" in note and "1 results not final" in note
+
+    asked.clear()
+    b = C.collect(max_events=10, **kw)
+    assert asked == [unsettled[0]["event_ticker"]]              # only the one that may still settle
+    assert b["events_written"] == 0 and b["remaining"] == 0
