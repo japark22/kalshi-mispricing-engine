@@ -2,6 +2,8 @@
 
 **Two markets, one question: what is the probability that the S&P 500 closes inside this 25-point range today?**
 
+> **Headline so far:** over 456 daily events, Kalshi's own quotes two hours before the close are calibrated (slope 1.014, s.e. 0.043), and none of three pre-registered trades pays after fees. [See the chart and the test.](#is-kalshi-itself-calibrated-a-long-history-study)
+
 ## Research at a glance
 
 **Question.** Kalshi's daily S&P 500 range contracts and same-day SPXW options both price one number: the probability that the index closes inside a given 25-point range at 4:00 pm today. When the two markets disagree, is it a tradeable mispricing, a risk premium, or noise?
@@ -102,6 +104,12 @@ How to read the results:
 - What is left after the tilt is the candidate for genuine mispricing.
 
 ## Is Kalshi itself calibrated? A long-history study
+
+![Is Kalshi calibrated? Reliability diagram of daily S&P 500 range contracts](results/figures/calibration.png)
+
+*Redrawn every Saturday from Kalshi's public archive by the [calibration workflow](.github/workflows/calibration.yml). The numbers in the corner are the current sample.*
+
+**Result so far** (456 events, 2025-02-13 to 2026-12-08, [`results/CALIBRATION.md`](results/CALIBRATION.md)): the quotes are calibrated. The slope of outcome on quoted price is 1.014 (clustered s.e. 0.043), and none of the three trades fixed in advance makes money after Kalshi's fee. Buying longshots (quoted at 10¢ or less) at the ask lost 95% of the stake over 11,889 trades, and of the 10,956 contracts quoted with no bid at all, 19 settled YES.
 
 The comparison with options gains one settled event per trading day. Kalshi's public archive, however, already holds every settled daily S&P range event with one-minute quote candles, so a prior question can be answered with real statistical power and no option data: **when a contract was quoted at p two hours before the close, did it pay off a fraction p of the time?**
 

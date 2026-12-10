@@ -126,6 +126,8 @@ def test_report_withholds_tests_below_the_minimum_sample(tmp_project, monkeypatc
     text = C.build_report()
     assert "## H2 Favourite-longshot bias" in text and "## H3 Does it pay after costs?" in text
     assert (tmp_project / "results" / "calibration_bins.csv").exists()
+    assert "![Reliability diagram](figures/calibration.png)" in text
+    assert (tmp_project / "results" / "figures" / "calibration.png").stat().st_size > 10_000
 
 
 def test_archived_events_query_the_archive_first(monkeypatch):

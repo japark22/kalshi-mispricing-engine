@@ -282,6 +282,46 @@ def rule_pnl(d: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def calibration_figure(bt: pd.DataFrame, s: dict, first: str, last: str, path) -> None:
+    """Reliability diagram: realised frequency against the quoted mid, with clustered 95% intervals.
+
+    A bin whose standard error cannot be computed (every outcome the same) is drawn
+    without an interval rather than with a misleading zero-width one.
+    """
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    from rnd.plotting import INK_2, S1, S2, style
+
+    style()
+    fig, ax = plt.subplots(figsize=(6.4, 6.0))
+    ax.plot([0, 1], [0, 1], color=INK_2, lw=1, ls=":", label="Perfectly calibrated")
+    se = bt["se"].to_numpy(float)
+    has_ci = np.isfinite(se)
+    x, y = bt["mean_mid"].to_numpy(float), bt["realised"].to_numpy(float)
+    size = 18 + 180 * np.sqrt(bt["contracts"].to_numpy(float) / bt["contracts"].max())
+    ax.errorbar(x[has_ci], y[has_ci], yerr=1.96 * se[has_ci], fmt="none", ecolor=S1, elinewidth=1.4,
+                capsize=3, alpha=0.8)
+    ax.scatter(x, y, s=size, color=S1, zorder=3, label="Kalshi quotes, by price bin (area: contracts)")
+    ax.set_xlim(0, 1)
+    ax.set_ylim(0, 1)
+    ax.set_aspect("equal", adjustable="box")
+    ax.set_xlabel("Quoted probability (mid), two hours before the close")
+    ax.set_ylabel("How often it happened")
+    ax.set_title("Is Kalshi calibrated? Daily S&P 500 range contracts", loc="left")
+    ax.text(0.98, 0.04,
+            f"{s['contracts']:,} contracts with a bid and an offer,\nin {s['events']:,} daily events, {first} to {last}\n"
+            f"slope b = {s['b']:.3f} (s.e. {s['se_b']:.3f}; 1 = calibrated)\n"
+            "95% intervals clustered by event",
+            transform=ax.transAxes, ha="right", va="bottom", fontsize=8.5, color=INK_2)
+    ax.legend(loc="upper left", fontsize=8.5)
+    fig.tight_layout()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+
+
 def build_report() -> str:
     q = read_quotes()
     d = usable(q)
@@ -319,6 +359,12 @@ def build_report() -> str:
             L.append(f"Insufficient data for a test (events = {n_ev}, need {need}). The table is descriptive.")
         else:
             s = slope_test(d2)
+            try:
+                calibration_figure(bt, s, str(d["event_date"].min()), str(d["event_date"].max()),
+                                   config.RESULTS / "figures" / "calibration.png")
+                L += ["![Reliability diagram](figures/calibration.png)", ""]
+            except Exception as e:  # noqa: BLE001 - a figure must never block the report
+                L += [f"_Figure not drawn: {type(e).__name__}: {e}_", ""]
             L += ["## H2 Favourite-longshot bias", "",
                   f"`outcome = a + b × mid` over {s['contracts']:,} contracts in {s['events']:,} events: "
                   f"b = {s['b']:.3f} (clustered s.e. {s['se_b']:.3f}; t against 1: {s['t_b_vs_1']:+.2f}, "

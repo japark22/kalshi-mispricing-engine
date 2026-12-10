@@ -1,6 +1,6 @@
 # Is Kalshi calibrated? Daily S&P 500 range contracts, two hours before the close
 
-_Generated 2026-12-09 09:21 UTC by `python -m kme calibrate`. Quotes are the last one-minute candle closed at or before 120 minutes before each market's close; outcomes are Kalshi's settlement records. Hypotheses, bins and trades were fixed before any outcome was read (`src/kme/calibration.py`). Standard errors are clustered by event._
+_Generated 2026-12-10 00:31 UTC by `python -m kme calibrate`. Quotes are the last one-minute candle closed at or before 120 minutes before each market's close; outcomes are Kalshi's settlement records. Hypotheses, bins and trades were fixed before any outcome was read (`src/kme/calibration.py`). Standard errors are clustered by event._
 
 - Events: 456 (2025-02-13 to 2026-12-08); contracts with a quote at the decision time: 13,298 of 13,710.
 - Mean sum of mids per event: 1.400 (1.000 would be a market with no overround).
@@ -12,7 +12,7 @@ _Generated 2026-12-09 09:21 UTC by `python -m kme calibrate`. Quotes are the las
 
 | Quoted mid | Contracts | Events | Mean mid | Realised frequency | Gap (realised − mid) | t |
 |---|---:|---:|---:|---:|---:|---:|
-| 0.00-0.02 | 75 | 60 | 0.015 | 0.000 | -0.015 | -61039526758220824.00 |
+| 0.00-0.02 | 75 | 60 | 0.015 | 0.000 | -0.015 | n/a |
 | 0.02-0.05 | 610 | 327 | 0.031 | 0.018 | -0.013 | -2.42 |
 | 0.05-0.10 | 371 | 271 | 0.070 | 0.059 | -0.010 | -0.87 |
 | 0.10-0.20 | 425 | 274 | 0.145 | 0.139 | -0.006 | -0.40 |
@@ -21,6 +21,8 @@ _Generated 2026-12-09 09:21 UTC by `python -m kme calibrate`. Quotes are the las
 | 0.50-0.65 | 124 | 123 | 0.567 | 0.597 | +0.030 | +0.67 |
 | 0.65-0.80 | 66 | 66 | 0.706 | 0.652 | -0.055 | -0.94 |
 | 0.80-0.95 | 13 | 13 | 0.849 | 0.692 | -0.157 | -1.21 |
+
+![Reliability diagram](figures/calibration.png)
 
 ## H2 Favourite-longshot bias
 
