@@ -1,5 +1,5 @@
 # Kalshi vs options: research report
-_Generated 2026-12-12 06:39 UTC by `python -m kme report`. Every figure below is computed from files in `data/`; sections without enough data say so._
+_Generated 2026-12-13 05:18 UTC by `python -m kme report`. Every figure below is computed from files in `data/`; sections without enough data say so._
 
 ## Data coverage
 - Panel rows: 2,190 (2,190 live, 0 backfill); rows without a synchronised Kalshi quote: 33
