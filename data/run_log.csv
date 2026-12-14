@@ -300,3 +300,6 @@ run_time,stage,status,count,error_summary
 2026-12-13T05:18:46.605577+00:00,report,success,2190,
 2026-12-13T05:31:03.824044+00:00,calibration_collect,success,3,"697 events not usable (549 event date missing or not yet past, 148 no range or tail contracts)"
 2026-12-13T05:40:27.974014+00:00,calibration_report,success,459,
+2026-12-14T14:55:54.852725+00:00,snapshot_options,success,1909,asof lag 15.1 min
+2026-12-14T14:55:54.852725+00:00,snapshot_kalshi,success,30,
+2026-12-14T14:55:54.852725+00:00,snapshot_fit,success,30,
