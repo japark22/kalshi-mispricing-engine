@@ -358,3 +358,6 @@ run_time,stage,status,count,error_summary
 2026-12-15T10:55:23.138585+00:00,report,success,2730,
 2026-12-16T06:42:36.697669+00:00,settle,success,0,
 2026-12-16T06:42:37.585712+00:00,report,success,2730,
+2026-12-16T17:04:04.004815+00:00,snapshot_options,success,2097,asof lag 15.0 min
+2026-12-16T17:04:04.004815+00:00,snapshot_kalshi,partial,58,2 of 60 markets lack a synced quote
+2026-12-16T17:04:04.004815+00:00,snapshot_fit,success,60,
