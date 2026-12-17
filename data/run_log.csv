@@ -420,3 +420,6 @@ run_time,stage,status,count,error_summary
 2026-12-17T15:29:31.062274+00:00,snapshot_options,success,1606,asof lag 15.0 min
 2026-12-17T15:29:31.062274+00:00,snapshot_kalshi,success,60,
 2026-12-17T15:29:31.062274+00:00,snapshot_fit,success,60,
+2026-12-17T15:45:22.523284+00:00,snapshot_options,success,1606,asof lag 15.1 min
+2026-12-17T15:45:22.523284+00:00,snapshot_kalshi,success,60,
+2026-12-17T15:45:22.523284+00:00,snapshot_fit,success,60,
