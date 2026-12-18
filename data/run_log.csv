@@ -479,3 +479,5 @@ run_time,stage,status,count,error_summary
 2026-12-18T18:00:40.102910+00:00,snapshot_options,success,1554,asof lag 15.0 min
 2026-12-18T18:00:40.102910+00:00,snapshot_kalshi,success,30,
 2026-12-18T18:00:40.102910+00:00,snapshot_fit,success,30,
+2026-12-18T18:14:41.259995+00:00,settle,success,1,
+2026-12-18T18:14:42.474200+00:00,report,success,4770,
