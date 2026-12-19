@@ -1,11 +1,11 @@
 # Kalshi vs options: research report
-_Generated 2026-12-18 18:14 UTC by `python -m kme report`. Every figure below is computed from files in `data/`; sections without enough data say so._
+_Generated 2026-12-19 17:44 UTC by `python -m kme report`. Every figure below is computed from files in `data/`; sections without enough data say so._
 
 ## Data coverage
 - Panel rows: 4,770 (4,770 live, 0 backfill); rows without a synchronised Kalshi quote: 45
 - Candle-replay check (candle state at fetch time == live book, live rows): 95.1% of 4,730 rows agree
 - Snapshots: 104; events: 32; first decision 2026-10-09T19:44:21.670578+00:00, last 2026-12-18T18:00:41.068352+00:00
-- Settled events with outcomes: 31
+- Settled events with outcomes: 32
 - Smile model chosen: {'spline': 103, 'svi': 1}
 
 ## Edge funnel
@@ -13,12 +13,12 @@ Stages are cumulative (see `src/kme/edge.py`). Kalshi prices are synchronised to
 
 | stage     |   signals |   contracts_distinct |   event_days |   settled_signals |   settled_days |   mean_pnl |   hit_rate |   daily_mean |   t_stat |
 |:----------|----------:|---------------------:|-------------:|------------------:|---------------:|-----------:|-----------:|-------------:|---------:|
-| naive     |      1406 |                  393 |           32 |               961 |             31 |        nan |        nan |          nan |      nan |
-| spread    |       712 |                  152 |           30 |               437 |             29 |        nan |        nan |          nan |      nan |
-| fees      |       604 |                  137 |           26 |               368 |             25 |        nan |        nan |          nan |      nan |
-| quote_unc |       366 |                  118 |           26 |               222 |             25 |        nan |        nan |          nan |      nan |
-| model_unc |       135 |                   69 |           23 |               130 |             22 |        nan |        nan |          nan |      nan |
-| size      |       123 |                   61 |           21 |               118 |             20 |        nan |        nan |          nan |      nan |
+| naive     |      1406 |                  393 |           32 |              1406 |             32 |        nan |        nan |          nan |      nan |
+| spread    |       712 |                  152 |           30 |               712 |             30 |        nan |        nan |          nan |      nan |
+| fees      |       604 |                  137 |           26 |               604 |             26 |        nan |        nan |          nan |      nan |
+| quote_unc |       366 |                  118 |           26 |               366 |             26 |        nan |        nan |          nan |      nan |
+| model_unc |       135 |                   69 |           23 |               135 |             23 |        nan |        nan |          nan |      nan |
+| size      |       123 |                   61 |           21 |               123 |             21 |        nan |        nan |          nan |      nan |
 
 ## Which forecast was better? (log score on the realised range)
 ```
