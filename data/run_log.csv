@@ -494,3 +494,6 @@ run_time,stage,status,count,error_summary
 2026-12-21T15:29:36.819615+00:00,snapshot_options,success,1974,asof lag 15.0 min
 2026-12-21T15:29:36.819615+00:00,snapshot_kalshi,partial,29,1 of 30 markets lack a synced quote
 2026-12-21T15:29:36.819615+00:00,snapshot_fit,success,30,
+2026-12-21T15:45:17.656923+00:00,snapshot_options,success,1974,asof lag 15.1 min
+2026-12-21T15:45:17.656923+00:00,snapshot_kalshi,partial,29,1 of 30 markets lack a synced quote
+2026-12-21T15:45:17.656923+00:00,snapshot_fit,success,30,
