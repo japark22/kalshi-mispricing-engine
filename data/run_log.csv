@@ -623,3 +623,5 @@ run_time,stage,status,count,error_summary
 2026-12-24T18:12:52.109677+00:00,snapshot_kalshi,failed,0,ValueError: no open markets returned
 2026-12-24T18:27:55.666234+00:00,snapshot_options,success,565,asof lag 28.0 min
 2026-12-24T18:27:55.666234+00:00,snapshot_kalshi,failed,0,ValueError: no open markets returned
+2026-12-24T18:42:59.202493+00:00,snapshot_options,success,565,asof lag 43.0 min
+2026-12-24T18:42:59.202493+00:00,snapshot_kalshi,failed,0,ValueError: no open markets returned
