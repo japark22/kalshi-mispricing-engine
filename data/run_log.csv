@@ -637,3 +637,5 @@ run_time,stage,status,count,error_summary
 2026-12-25T18:41:13.105717+00:00,snapshot_options,partial,0,stale chain (1466 min since last trade); market closed?
 2026-12-25T18:56:16.439407+00:00,snapshot_options,partial,0,stale chain (1481 min since last trade); market closed?
 2026-12-25T19:11:19.625484+00:00,snapshot_options,partial,0,stale chain (1496 min since last trade); market closed?
+2026-12-25T19:23:46.008651+00:00,settle,success,1,
+2026-12-25T19:23:47.092739+00:00,report,success,6030,
