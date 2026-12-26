@@ -2,7 +2,7 @@
 - Stage `snapshot_kalshi` failed 3 of its last 6 attempts: ValueError: no open markets returned
 
 # Kalshi vs options: research report
-_Generated 2026-12-25 19:23 UTC by `python -m kme report`. Every figure below is computed from files in `data/`; sections without enough data say so._
+_Generated 2026-12-26 18:14 UTC by `python -m kme report`. Every figure below is computed from files in `data/`; sections without enough data say so._
 
 ## Data coverage
 - Panel rows: 6,030 (6,030 live, 0 backfill); rows without a synchronised Kalshi quote: 51
