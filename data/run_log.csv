@@ -643,3 +643,6 @@ run_time,stage,status,count,error_summary
 2026-12-26T18:14:55.497679+00:00,report,success,6030,
 2026-12-26T18:38:35.622599+00:00,calibration_collect,success,4,549 events not usable (549 event date missing or not yet past)
 2026-12-26T18:48:33.640227+00:00,calibration_report,success,468,
+2026-12-28T16:30:55.564281+00:00,snapshot_options,success,2533,asof lag 15.0 min
+2026-12-28T16:30:55.564281+00:00,snapshot_kalshi,success,30,
+2026-12-28T16:30:55.564281+00:00,snapshot_fit,success,30,
