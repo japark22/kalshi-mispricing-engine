@@ -730,3 +730,6 @@ run_time,stage,status,count,error_summary
 2026-12-29T19:31:22.949205+00:00,snapshot_options,success,2052,asof lag 15.0 min
 2026-12-29T19:31:22.949205+00:00,snapshot_kalshi,success,30,
 2026-12-29T19:31:22.949205+00:00,snapshot_fit,success,30,
+2026-12-29T19:47:13.422590+00:00,snapshot_options,success,2052,asof lag 15.0 min
+2026-12-29T19:47:13.422590+00:00,snapshot_kalshi,success,30,
+2026-12-29T19:47:13.422590+00:00,snapshot_fit,success,30,
