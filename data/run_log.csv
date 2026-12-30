@@ -745,3 +745,6 @@ run_time,stage,status,count,error_summary
 2026-12-29T20:49:43.329138+00:00,snapshot_options,partial,0,no SPX expiry listed within 3 days of 2026-12-29 (holiday?)
 2026-12-29T20:54:18.923464+00:00,settle,success,1,
 2026-12-29T20:54:20.350928+00:00,report,success,6930,
+2026-12-30T14:56:22.881986+00:00,snapshot_options,success,1603,asof lag 15.1 min
+2026-12-30T14:56:22.881986+00:00,snapshot_kalshi,success,30,
+2026-12-30T14:56:22.881986+00:00,snapshot_fit,success,30,
