@@ -806,3 +806,6 @@ run_time,stage,status,count,error_summary
 2026-12-30T20:20:55.348432+00:00,report,success,7500,
 2026-12-30T21:16:50.325643+00:00,snapshot_options,success,1603,asof lag 15.0 min
 2026-12-30T21:16:50.325643+00:00,snapshot_kalshi,partial,0,no open markets at 16:16 ET (after the close)
+2026-12-31T18:38:44.731617+00:00,snapshot_options,success,1145,asof lag 15.0 min
+2026-12-31T18:38:44.731617+00:00,snapshot_kalshi,success,30,
+2026-12-31T18:38:44.731617+00:00,snapshot_fit,success,30,
