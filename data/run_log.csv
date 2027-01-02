@@ -854,3 +854,5 @@ run_time,stage,status,count,error_summary
 2027-01-01T20:57:25.932558+00:00,report,success,7740,
 2027-01-02T19:00:18.402477+00:00,settle,success,0,
 2027-01-02T19:00:19.630326+00:00,report,success,7740,
+2027-01-02T19:14:02.740478+00:00,calibration_collect,success,4,549 events not usable (549 event date missing or not yet past)
+2027-01-02T19:24:04.987260+00:00,calibration_report,success,472,
